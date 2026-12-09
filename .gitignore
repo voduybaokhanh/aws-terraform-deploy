@@ -1,0 +1,23 @@
+# Terraform state and local working dirs (state can contain secrets)
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Variable files may hold secrets; only the example is tracked
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+
+# Local env and scratch
+.env
+.env.*
+!.env.example
+scratch/
