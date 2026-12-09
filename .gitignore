@@ -21,3 +21,4 @@ terraform.rc
 .env.*
 !.env.example
 scratch/
+.emulator/

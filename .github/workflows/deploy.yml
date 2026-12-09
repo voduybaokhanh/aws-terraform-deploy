@@ -1,0 +1,102 @@
+name: deploy
+
+# Manual only: deploys to a real AWS account (costs money). Run `destroy` when the demo is over.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "deploy or destroy"
+        type: choice
+        options:
+          - deploy
+          - destroy
+        default: deploy
+
+# The OIDC role and the state bucket come from repository variables, so the repo holds no secrets.
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+
+permissions:
+  id-token: write
+  contents: read
+
+# No state locking table: serialise runs here instead.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: infra/terraform
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+          terraform_wrapper: false
+
+      - name: Configure remote state
+        # A runner is thrown away after the run, so state must live in S3 for `destroy` to work later.
+        run: |
+          cat > backend_override.tf <<TF
+          terraform {
+            backend "s3" {
+              bucket = "${TF_STATE_BUCKET}"
+              key    = "aws-terraform-deploy/terraform.tfstate"
+              region = "${AWS_REGION}"
+            }
+          }
+          TF
+          terraform init -input=false
+
+      - name: Destroy
+        if: inputs.action == 'destroy'
+        run: terraform destroy -auto-approve -input=false -var "aws_region=${AWS_REGION}"
+
+      - name: Create ECR repository
+        if: inputs.action == 'deploy'
+        run: terraform apply -auto-approve -input=false -var "aws_region=${AWS_REGION}" -target=aws_ecr_repository.catalog
+
+      - uses: aws-actions/amazon-ecr-login@v2
+        if: inputs.action == 'deploy'
+
+      - name: Build and push image
+        if: inputs.action == 'deploy'
+        working-directory: .
+        run: |
+          repo="$(terraform -chdir=infra/terraform output -raw ecr_repository_url)"
+          docker build -t "${repo}:${GITHUB_SHA}" .
+          docker push "${repo}:${GITHUB_SHA}"
+
+      - name: Apply infrastructure
+        if: inputs.action == 'deploy'
+        run: terraform apply -auto-approve -input=false -var "aws_region=${AWS_REGION}" -var "image_tag=${GITHUB_SHA}"
+
+      - name: Wait for the service
+        if: inputs.action == 'deploy'
+        run: |
+          aws ecs wait services-stable \
+            --cluster "$(terraform output -raw ecs_cluster_name)" \
+            --services "$(terraform output -raw ecs_service_name)"
+
+      - name: Smoke test
+        if: inputs.action == 'deploy'
+        run: |
+          url="http://$(terraform output -raw alb_dns_name)"
+          curl -fsS --retry 10 --retry-delay 6 --retry-all-errors "${url}/healthz"
+          curl -fsS "${url}/products" | head -c 200
+          echo
+          echo "Service URL: ${url}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Run terraform destroy (this workflow, action=destroy) when the demo is over." >> "$GITHUB_STEP_SUMMARY"

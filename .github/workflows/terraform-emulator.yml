@@ -1,0 +1,62 @@
+name: terraform-emulator
+
+# Checks the Terraform code and applies it to the AWS Emulator (not to real AWS): create, read back, destroy.
+on:
+  push:
+    paths:
+      - "infra/**"
+      - "scripts/**"
+      - "emulator/**"
+      - ".github/workflows/terraform-emulator.yml"
+  pull_request:
+    paths:
+      - "infra/**"
+      - "scripts/**"
+      - "emulator/**"
+      - ".github/workflows/terraform-emulator.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Format check
+        run: scripts/terraform-emulator.sh fmt -check -recursive
+
+      - name: Validate
+        run: |
+          scripts/terraform-emulator.sh init -backend=false -input=false
+          scripts/terraform-emulator.sh validate
+
+      - name: Build AWS Emulator image
+        run: scripts/emulator.sh build
+
+      - name: Start AWS Emulator
+        run: scripts/emulator.sh up
+
+      - name: Apply
+        run: |
+          scripts/terraform-emulator.sh init -input=false
+          scripts/terraform-emulator.sh apply
+
+      - name: Read back
+        run: |
+          # state list proves the resources exist; the outputs prove the emulator answered for them.
+          count="$(scripts/terraform-emulator.sh state list | grep -vc '^data\.')"
+          echo "managed resources: ${count}"
+          test "${count}" -eq 37
+          scripts/terraform-emulator.sh output -raw alb_dns_name
+          scripts/terraform-emulator.sh output -raw ecr_repository_url
+
+      - name: Destroy
+        if: always()
+        run: scripts/terraform-emulator.sh destroy
+
+      - name: Stop AWS Emulator
+        if: always()
+        run: scripts/emulator.sh down
