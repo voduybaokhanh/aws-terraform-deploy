@@ -47,24 +47,24 @@ flowchart TD
 
 ## Repository layout
 
-| Path | What |
-| --- | --- |
-| `Dockerfile` | Builds `cmd/catalog` of minipc-shop at build arg `MINIPC_SHOP_REF` (default: pinned SHA). Non-root, `HEALTHCHECK`. |
-| `infra/terraform/` | All AWS resources (`network.tf`, `database.tf`, `iam.tf`, `ecr.tf`, `alb.tf`, `ecs.tf`, `monitoring.tf`). |
-| `emulator/Dockerfile` | AWS Emulator image (no public image exists; built from the vendor RPM). |
-| `scripts/emulator.sh` | `build`, `up`, `down` for the emulator container. |
-| `scripts/terraform-emulator.sh` | Runs Terraform from a Docker image against the emulator. |
-| `.github/workflows/` | `terraform-emulator.yml` (push and PR on `infra/**`), `deploy.yml` (manual). |
+| Path                            | What                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `Dockerfile`                    | Builds `cmd/catalog` of minipc-shop at build arg `MINIPC_SHOP_REF` (default: pinned SHA). Non-root, `HEALTHCHECK`. |
+| `infra/terraform/`              | All AWS resources (`network.tf`, `database.tf`, `iam.tf`, `ecr.tf`, `alb.tf`, `ecs.tf`, `monitoring.tf`).          |
+| `emulator/Dockerfile`           | AWS Emulator image (no public image exists; built from the vendor RPM).                                            |
+| `scripts/emulator.sh`           | `build`, `up`, `down` for the emulator container.                                                                  |
+| `scripts/terraform-emulator.sh` | Runs Terraform from a Docker image against the emulator.                                                           |
+| `.github/workflows/`            | `terraform-emulator.yml` (push and PR on `infra/**`), `deploy.yml` (manual).                                       |
 
 ## Pinned tool versions
 
-| Tool | Version |
-| --- | --- |
-| Terraform | `~> 1.9.0`, run as `hashicorp/terraform:1.9.8` |
-| AWS provider | `hashicorp/aws ~> 5.80`, locked to 5.100.0 in `.terraform.lock.hcl` |
-| Random provider | `hashicorp/random ~> 3.6`, locked in `.terraform.lock.hcl` |
-| Go (image build) | `golang:1.25.5-alpine3.21`, runtime `alpine:3.21.3` |
-| actionlint | `rhysd/actionlint:1.7.7` |
+| Tool             | Version                                                             |
+| ---------------- | ------------------------------------------------------------------- |
+| Terraform        | `~> 1.9.0`, run as `hashicorp/terraform:1.9.8`                      |
+| AWS provider     | `hashicorp/aws ~> 5.80`, locked to 5.100.0 in `.terraform.lock.hcl` |
+| Random provider  | `hashicorp/random ~> 3.6`, locked in `.terraform.lock.hcl`          |
+| Go (image build) | `golang:1.25.5-alpine3.21`, runtime `alpine:3.21.3`                 |
+| actionlint       | `rhysd/actionlint:1.7.7`                                            |
 
 ## Run it locally (no AWS account, nothing installed except Docker)
 
@@ -112,32 +112,32 @@ Prices: <https://aws.amazon.com/pricing/>. Destroy after the demo.
 
 All numbers come from one laptop (4 cores, 11 GB RAM, Docker 29.1.3). Each is a single measurement unless noted.
 
-| Item | Result |
-| --- | --- |
-| Catalog image size | 44.3 MB |
-| Catalog image build, no cache | 119 s |
-| Local proof | `GET /healthz` returned 200, `GET /products` returned 200 with 20 products, container health `healthy` |
-| AWS Emulator image size / build | 2.43 GB / 178 s |
-| `terraform init` (providers downloaded) | 28 s |
-| `terraform fmt -check`, `terraform validate` | clean, clean |
-| `terraform apply` from empty state, emulator | 105 s, measured twice with the same result |
-| `terraform destroy`, emulator | 79 s |
-| Resources created | 37 managed (plus 3 data sources), 0 failed |
-| actionlint 1.7.7 | both workflows pass |
+| Item                                         | Result                                                                                                 |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Catalog image size                           | 44.3 MB                                                                                                |
+| Catalog image build, no cache                | 119 s                                                                                                  |
+| Local proof                                  | `GET /healthz` returned 200, `GET /products` returned 200 with 20 products, container health `healthy` |
+| AWS Emulator image size / build              | 2.43 GB / 178 s                                                                                        |
+| `terraform init` (providers downloaded)      | 28 s                                                                                                   |
+| `terraform fmt -check`, `terraform validate` | clean, clean                                                                                           |
+| `terraform apply` from empty state, emulator | 105 s, measured twice with the same result                                                             |
+| `terraform destroy`, emulator                | 79 s                                                                                                   |
+| Resources created                            | 37 managed (plus 3 data sources), 0 failed                                                             |
+| actionlint 1.7.7                             | both workflows pass                                                                                    |
 
 The two slowest resources: RDS instance 1 m 21 s, ALB 1 m 0 s.
 
 Managed resources by area:
 
-| Area | Count | Resources |
-| --- | --- | --- |
-| Network | 20 | VPC, internet gateway, 4 subnets, 2 route tables, 4 associations, 3 security groups, 5 rules |
-| Database and secret | 5 | random password, subnet group, RDS instance, secret, secret version |
-| IAM | 3 | task execution role and policy, task role |
-| Registry | 1 | ECR repository |
-| Load balancer | 3 | ALB, target group, listener |
-| Container service | 4 | log group, cluster, task definition, service |
-| Monitoring | 1 | unhealthy-hosts alarm |
+| Area                | Count | Resources                                                                                    |
+| ------------------- | ----- | -------------------------------------------------------------------------------------------- |
+| Network             | 20    | VPC, internet gateway, 4 subnets, 2 route tables, 4 associations, 3 security groups, 5 rules |
+| Database and secret | 5     | random password, subnet group, RDS instance, secret, secret version                          |
+| IAM                 | 3     | task execution role and policy, task role                                                    |
+| Registry            | 1     | ECR repository                                                                               |
+| Load balancer       | 3     | ALB, target group, listener                                                                  |
+| Container service   | 4     | log group, cluster, task definition, service                                                 |
+| Monitoring          | 1     | unhealthy-hosts alarm                                                                        |
 
 ## Limits
 
